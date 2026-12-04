@@ -26,6 +26,7 @@
       stations: [],
       weatherChoice: null,   // {type:'fmi', fmisid} | {type:'open-meteo'} | {type:'file'}
       weather: null,         // {source, values, ...}
+      pv: null,              // {source, values (kWh/kWp), annual_kwh_per_kwp, tilt, azimuth, loss} – same year, farm point
       prices: {},            // year -> {values[8760] €/MWh alv 0, stats}
       result: null,
     };
@@ -607,6 +608,24 @@
     renderChecklist();
     saveDraft();
     renderResults();
+    fetchPv();
+  }
+
+  // PV yield of the same year at the farm point (Open-Meteo ERA5), for the calculator's Oma kulutusdata column H.
+  async function fetchPv() {
+    if (!state.area) return;
+    const [lat, lon] = state.area.center, year = state.year;
+    if (state.pv && state.pv.year === year && state.pv.lat === lat && state.pv.lon === lon) { renderWeather(); return; }
+    state.pv = null;
+    try {
+      const r = await api(`/api/weather/pv?lat=${lat}&lon=${lon}&year=${year}`);
+      if (state.year !== year) return;
+      state.pv = { ...r, year, lat, lon };
+    } catch (e) {
+      toast(`Aurinkosähkön tuottoa ei saatu: ${e.message} CSV:n sarake H jää tyhjäksi, ja laskuri käyttää esimerkkivuotta.`, true);
+    }
+    renderWeather();
+    saveDraft();
   }
 
   function renderWeather() {
@@ -616,7 +635,8 @@
     el.innerHTML = `<strong>${esc(w.label)}</strong>, vuosi ${state.year}<br>
       <span class="nums">keskiarvo ${fmt(w.mean, 1)} °C, min ${fmt(w.min, 1)}, max ${fmt(w.max, 1)}</span><br>
       ${w.interpolated ? `${fmt(w.interpolated)} tuntia interpoloitu. ` : ""}${w.patched ? `${fmt(w.patched)} tuntia täydennetty Open-Meteosta. ` : ""}
-      ${w.missing ? `<span style="color:var(--bad)">${fmt(w.missing)} tuntia puuttuu. Valitse toinen lähde.</span>` : "Sarja on täydellinen."}`;
+      ${w.missing ? `<span style="color:var(--bad)">${fmt(w.missing)} tuntia puuttuu. Valitse toinen lähde.</span>` : "Sarja on täydellinen."}
+      ${state.pv && state.pv.year === state.year ? `<br>Aurinkosähkö ${fmt(state.pv.annual_kwh_per_kwp, 0)} kWh/kWp (kallistus ${fmt(state.pv.tilt)}°, etelä, häviöt ${fmt(state.pv.loss * 100)} %; Open-Meteo ERA5 tilan kohdalla${state.pv.missing ? `, ${fmt(state.pv.missing)} tuntia puuttuu` : ""}).` : ""}`;
   }
 
   // ------------------------------------------------------------------ model
@@ -624,6 +644,7 @@
     return {
       year: state.year,
       temperature: state.weather ? state.weather.values : [],
+      pv: state.pv && state.pv.year === state.year ? state.pv.values : null,
       buildings: state.buildings.filter((b) => b.heated).map((b) => ({
         id: b.id, name: b.name, use: b.use, heated_m2: b.heated_m2, heated: true, circuit: b.circuit, meter: b.meter,
         scope: b.scope || "both", known_heat_mwh: b.known_heat_mwh ?? null, known_el_mwh: b.known_el_mwh ?? null,
@@ -856,12 +877,12 @@
       </div>
       <div class="howto"><strong>Laskuriin vienti</strong>
         <ol>
-          <li>Avaa ladattu CSV Excelissä. Kopioi sen sarakkeet E–F (rivit 2–8 761) tai käytä painiketta <em>Kopioi sarakkeet E:F</em>.</li>
-          <li>Liitä laskurin <em>Oma kulutusdata</em> -välilehdelle soluun E2: Liitä määräten → Arvot.</li>
+          <li>Avaa ladattu CSV Excelissä. Kopioi sen sarakkeet A–H (rivit 1–8 761).</li>
+          <li>Liitä ne laskurin <em>Oma kulutusdata</em> -välilehdelle soluun A1: Liitä määräten → Arvot. Sarakkeet G (ulkolämpötila) ja H (aurinkosähkö kWh/kWp) ovat samalta vuodelta kuin kulutus, joten lämpöpumppu, aurinkosähkö ja kulutus lasketaan samalla säävuodella (tarkistus K22).</li>
           <li>Valitse Ohjauspaneelin solusta D4 <em>Oma data</em> ja tarkista K11–L11 sekä K14.</li>
-          ${state.prices[r.year] ? `<li>Kopioi CSV:n sarake H (pörssihinta) ja liitä se <em>Hintahistoria</em>-välilehdelle vuoden ${r.year} sarakkeeseen riville 2 (${({2023: "C", 2024: "D", 2025: "E", 2026: "F"})[r.year] || "vuoden sarake"}2). Valitse Ohjauspaneelista K22 = Pörssihinta ja K49 = ${r.year}.</li>` : `<li>Pörssihinnat voi hakea kohdassa 5; ne tulevat CSV:n sarakkeeksi H.</li>`}
+          ${state.prices[r.year] ? `<li>Kopioi CSV:n sarake I (pörssihinta) ja liitä se <em>Hintahistoria</em>-välilehdelle vuoden ${r.year} sarakkeeseen riville 2 (${({2023: "C", 2024: "D", 2025: "E", 2026: "F"})[r.year] || "vuoden sarake"}2). Valitse Ohjauspaneelista K22 = Pörssihinta ja K49 = ${r.year}.</li>` : `<li>Pörssihinnat voi hakea kohdassa 5; ne tulevat CSV:n sarakkeeksi I.</li>`}
         </ol>
-        Laskurin aurinkosähkö- ja lämpöpumppulaskenta käyttää vielä laskurin omaa esimerkkivuotta. Ulkolämpötila (sarake G) on mukana CSV:ssä myöhempää käyttöä varten.
+        ${state.pv && state.pv.year === r.year ? "" : "Aurinkosähkön tuottoa ei ole haettu, joten sarake H on tyhjä ja laskuri käyttää sen osalta esimerkkivuotta."}
       </div>`;
     if (stale) {
       const rr = $("#rerunModel");
@@ -992,6 +1013,7 @@
     state.year = Number(e.target.value);
     state.weather = null;
     state.weatherChoice = null;
+    state.pv = null;
     state.result = null;
     const cleared = [...state.circuits, ...state.meters].filter((g) => g.data.kind === "hourly" && g.data.values);
     cleared.forEach((g) => { g.data.values = null; g.data.parsed = null; });

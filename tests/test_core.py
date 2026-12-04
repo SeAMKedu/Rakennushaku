@@ -129,6 +129,29 @@ def test_open_meteo_hour_means():
     assert res["missing"] == 0 and len(res["values"]) == HOURS
 
 
+def test_open_meteo_pv_yield():
+    s = FakeSession()
+    res = weather.open_meteo_pv(LAT0, LON0, 2025, session=s)
+    q = s.calls[-1][1]
+    assert q["models"] == "era5" and q["tilt"] == 40 and q["azimuth"] == 0 and "global_tilted_irradiance" in q["hourly"]
+    v = res["values"]
+    assert len(v) == HOURS and res["missing"] == 0 and all(x >= 0 for x in v)
+    assert max(v) < 1.0 and 300 < res["annual_kwh_per_kwp"] < 1500
+    # value stamped 12:00 UTC on 1.7. (hour mean 11–12 UTC) is EET hour 13 of day 182
+    from fixtures import synthetic_poa, synthetic_temp
+
+    end = datetime(2025, 7, 1, 12, tzinfo=timezone.utc)
+    want = weather.pv_yield_kwh_per_kwp(synthetic_poa(end), (round(synthetic_temp(end - timedelta(hours=1)), 1) + round(synthetic_temp(end), 1)) / 2)
+    assert v[181 * 24 + 13] == pytest.approx(want, abs=1e-4)
+    assert v[181 * 24 + 2] == 0.0  # 2–3 EET is before sunrise in the fixture
+
+
+def test_pv_yield_model():
+    assert weather.pv_yield_kwh_per_kwp(0, 20) == 0.0
+    assert weather.pv_yield_kwh_per_kwp(1000, 25 - 0.03125 * 1000) == pytest.approx(0.86)
+    assert weather.pv_yield_kwh_per_kwp(1000, 25) == pytest.approx(0.86 * (1 - 0.004 * 31.25))
+
+
 # --------------------------------------------------------------------------- model
 
 def _project(data_heat=None, data_el=None):
@@ -213,6 +236,17 @@ def test_csv_matches_calculator_layout():
     assert lines[1].startswith("1;1;1;0;") and lines[-1].startswith("8760;12;31;23;")
     paste = export.paste_block(res).split("\r\n")
     assert len(paste) == HOURS and "\t" in paste[0] and "," in paste[0]
+    # H = PV yield (blank without it), so A–H go to the calculator's Oma kulutusdata as they are
+    assert lines[0].split(";")[7] == "Aurinkosähkö (kWh/kWp)" and lines[1].split(";")[7] == ""
+    pv = [0.5 if i % 24 == 12 else 0.0 for i in range(HOURS)]
+    proj = _project({"kind": "annual", "kwh": 300_000})
+    proj["pv"] = pv
+    res = model.run(proj)
+    assert res["pv"] == pv
+    lines = export.oma_kulutusdata_csv(res, [40.0] * HOURS).lstrip("\ufeff").strip().split("\r\n")
+    head = lines[0].split(";")
+    assert len(head) == 9 and head[7] == "Aurinkosähkö (kWh/kWp)" and head[8].startswith("Pörssihinta 2025")
+    assert lines[13].split(";")[7] == "0,5000" and lines[13].split(";")[8] == "40,00"
 
 
 # --------------------------------------------------------------------------- prices

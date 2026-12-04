@@ -230,6 +230,14 @@ def open_meteo(lat: float, lon: float, year: int) -> dict:
         raise _upstream_error(e, "Open-Meteo")
 
 
+@app.get("/api/weather/pv")
+def open_meteo_pv(lat: float, lon: float, year: int, tilt: float = weather.PV_TILT, azimuth: float = weather.PV_AZIMUTH) -> dict:
+    try:
+        return weather.open_meteo_pv(lat, lon, year, tilt=tilt, azimuth=azimuth, session=_session)
+    except Exception as e:  # noqa: BLE001
+        raise _upstream_error(e, "Open-Meteo (aurinkosähkö)")
+
+
 class SeriesIn(BaseModel):
     text: str
     kind: str = "energy"

@@ -215,6 +215,68 @@ def open_meteo_temperature(lat: float, lon: float, year: int, session: requests.
     return _finish(series, source=f"Open-Meteo {lat:.3f}, {lon:.3f}", attribution=OM_ATTR)
 
 
+# --------------------------------------------------------------------------- PV yield (Open-Meteo, ERA5)
+
+PV_TILT, PV_AZIMUTH, PV_LOSS = 40, 0, 0.14  # 40° tilt, south (Open-Meteo azimuth 0 = south), 14 % system losses
+PV_GAMMA, PV_NOCT_K = -0.004, 0.03125       # -0.4 %/K; cell temperature = air + G x (45 - 20) / 800
+
+
+def pv_yield_kwh_per_kwp(poa_w_m2: float, temp_c: float, loss: float = PV_LOSS) -> float:
+    """PVWatts-type yield of 1 kWp for one hour of plane-of-array irradiance (W/m², hour mean)."""
+    if poa_w_m2 <= 0:
+        return 0.0
+    cell = temp_c + PV_NOCT_K * poa_w_m2
+    return max(0.0, poa_w_m2 / 1000.0 * (1.0 + PV_GAMMA * (cell - 25.0)) * (1.0 - loss))
+
+
+def open_meteo_pv(lat: float, lon: float, year: int, tilt: float = PV_TILT, azimuth: float = PV_AZIMUTH,
+                  loss: float = PV_LOSS, session: requests.Session | None = None) -> dict:
+    """Hourly PV yield kWh/kWp for the farm point from ERA5 tilted irradiance (Open-Meteo archive).
+
+    Open-Meteo radiation at time T is the mean of the preceding hour, so it goes to the hour starting
+    at T - 1 h. The ERA5 model is asked for explicitly so the source stays the same from year to year.
+    """
+    sess = session or requests.Session()
+    past = year < datetime.now().year
+    text = _get_text(
+        OPEN_METEO,
+        {"latitude": round(lat, 4), "longitude": round(lon, 4),
+         "start_date": f"{year - 1}-12-31", "end_date": f"{year + 1}-01-01",
+         "hourly": "global_tilted_irradiance,temperature_2m", "tilt": tilt, "azimuth": azimuth,
+         "models": "era5", "timezone": "GMT"},
+        sess,
+        max_age_s=None if past else 86400,
+    )
+    data = json.loads(text)
+    h = data["hourly"]
+    temp = {}
+    for t, v in zip(h["time"], h["temperature_2m"]):
+        if v is not None:
+            temp[datetime.fromisoformat(t).replace(tzinfo=timezone.utc)] = float(v)
+    series = np.full(HOURS, np.nan)
+    for t, g in zip(h["time"], h["global_tilted_irradiance"]):
+        if g is None:
+            continue
+        end = datetime.fromisoformat(t).replace(tzinfo=timezone.utc)
+        idx = hour_index(end - timedelta(hours=1), year)
+        if idx is None:
+            continue
+        ts = [temp[x] for x in (end - timedelta(hours=1), end) if x in temp]
+        series[idx] = pv_yield_kwh_per_kwp(float(g), sum(ts) / len(ts) if ts else 10.0, loss)
+    filled, n_interp, still = fill_gaps(series, max_gap=6)
+    vals = [None if np.isnan(v) else round(float(v), 4) for v in filled]
+    return {
+        "source": f"Open-Meteo ERA5 {lat:.3f}, {lon:.3f}",
+        "attribution": OM_ATTR,
+        "values": vals,
+        "missing": still,
+        "interpolated": n_interp,
+        "tilt": tilt, "azimuth": azimuth, "loss": loss,
+        "annual_kwh_per_kwp": round(float(np.nansum(filled)), 1),
+        "grid": [data.get("latitude"), data.get("longitude")],
+    }
+
+
 # --------------------------------------------------------------------------- common
 
 def _finish(series: np.ndarray, source: str, attribution: str) -> dict:

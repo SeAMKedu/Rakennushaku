@@ -522,6 +522,36 @@
     }
     return finishWeather(series, `Open-Meteo ${lat.toFixed(3)}, ${lon.toFixed(3)}`, RH.ATTR.open_meteo);
   };
+  // PV yield kWh/kWp from ERA5 tilted irradiance at the farm point (same model as weather.py open_meteo_pv).
+  RH.PV = { tilt: 40, azimuth: 0, loss: 0.14, gamma: -0.004, noctK: 0.03125 };
+  RH.pvYield = function (poa, temp, loss = RH.PV.loss) {
+    if (!(poa > 0)) return 0;
+    const cell = temp + RH.PV.noctK * poa;
+    return Math.max(0, poa / 1000 * (1 + RH.PV.gamma * (cell - 25)) * (1 - loss));
+  };
+  RH.openMeteoPv = async function (lat, lon, year, tilt = RH.PV.tilt, azimuth = RH.PV.azimuth) {
+    const q = new URLSearchParams({ latitude: lat.toFixed(4), longitude: lon.toFixed(4), start_date: `${year - 1}-12-31`,
+      end_date: `${year + 1}-01-01`, hourly: "global_tilted_irradiance,temperature_2m", tilt: String(tilt), azimuth: String(azimuth),
+      models: "era5", timezone: "GMT" });
+    const j = JSON.parse(await getText(`${RH.OPEN_METEO}?${q}`, "Open-Meteo (aurinkosähkö)"));
+    const temp = new Map();
+    j.hourly.time.forEach((t, i) => { const v = j.hourly.temperature_2m[i]; if (v != null) temp.set(Date.parse(t + ":00Z"), v); });
+    const series = new Array(HOURS).fill(null);
+    j.hourly.time.forEach((t, i) => {
+      const g = j.hourly.global_tilted_irradiance[i];
+      if (g == null) return;
+      const end = Date.parse(t + ":00Z"), idx = hourIndex(end - H, year); // value at T = mean of the preceding hour
+      if (idx == null) return;
+      const ts = [end - H, end].filter((x) => temp.has(x)).map((x) => temp.get(x));
+      series[idx] = RH.pvYield(g, ts.length ? ts.reduce((a, b) => a + b, 0) / ts.length : 10);
+    });
+    const f = fillGaps(series, 6);
+    const values = Array.from(f.values, (v) => (Number.isNaN(v) ? null : Math.round(v * 10000) / 10000));
+    let sum = 0; for (const v of f.values) if (!Number.isNaN(v)) sum += v;
+    return { source: `Open-Meteo ERA5 ${lat.toFixed(3)}, ${lon.toFixed(3)}`, attribution: RH.ATTR.open_meteo, values,
+      missing: f.missing, interpolated: f.interpolated, tilt, azimuth, loss: RH.PV.loss,
+      annual_kwh_per_kwp: Math.round(sum * 10) / 10, grid: [j.latitude, j.longitude] };
+  };
   RH.patchGaps = function (primary, secondary) {
     const vals = primary.values.slice();
     let n = 0;
@@ -1056,6 +1086,8 @@
       electricity: Array.from(el, (v) => Math.round(v * 1000) / 1000),
       heat: Array.from(heat, (v) => Math.round(v * 1000) / 1000),
       temperature: t.map((v) => Math.round(v * 100) / 100),
+      // Optional PV yield kWh/kWp of the same year, passed through to the export.
+      pv: Array.isArray(project.pv) && project.pv.length === HOURS ? project.pv.map((v) => (v == null ? null : Math.round(+v * 10000) / 10000)) : null,
       monthly: {
         electricity: monthlySum(el, year).map(Math.round), heat: monthlySum(heat, year).map(Math.round),
         temperature: [...Array(12)].map((_, m) => { let s = 0, n = 0; for (let i = 0; i < HOURS; i++) if (cal.month[i] === m + 1) { s += t[i]; n++; } return r1(s / n); }),
@@ -1112,11 +1144,13 @@
   RH.csv = function (res, prices) {
     const cal = calendar(res.year);
     const p = prices && prices.length === HOURS ? prices : null;
-    const head = ["Tunti", "Kk", "Pv", "Klo", "Sähkö (kWh/h)", "Lämpö (kWh/h)", "Ulkolämpötila (°C)"];
+    const pv = res.pv && res.pv.length === HOURS ? res.pv : null;
+    // Columns A–H as in the calculator's Oma kulutusdata sheet (H = PV yield, blank when not fetched), I = spot price.
+    const head = ["Tunti", "Kk", "Pv", "Klo", "Sähkö (kWh/h)", "Lämpö (kWh/h)", "Ulkolämpötila (°C)", "Aurinkosähkö (kWh/kWp)"];
     if (p) head.push(`Pörssihinta ${res.year} (€/MWh, alv 0)`);
     const lines = [head.join(";")];
     for (let i = 0; i < HOURS; i++) {
-      let row = `${i + 1};${cal.month[i]};${cal.day[i]};${cal.hour[i]};${fi(res.electricity[i])};${fi(res.heat[i])};${fi(res.temperature[i], 1)}`;
+      let row = `${i + 1};${cal.month[i]};${cal.day[i]};${cal.hour[i]};${fi(res.electricity[i])};${fi(res.heat[i])};${fi(res.temperature[i], 1)};${pv ? fiOrBlank(pv[i], 4) : ""}`;
       if (p) row += ";" + fiOrBlank(p[i], 2);
       lines.push(row);
     }

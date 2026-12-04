@@ -671,11 +671,15 @@ def run(project: dict) -> dict:
         df["rep"].setdefault("annual_kwh", 0)
 
     cal = calendar_columns(year)
+    # Optional PV yield kWh/kWp of the same year (Open-Meteo ERA5), passed through to the export.
+    pv_in = project.get("pv") or []
+    pv = [None if v is None else round(float(v), 4) for v in pv_in] if len(pv_in) == HOURS else None
     return {
         "year": year,
         "electricity": [round(float(v), 3) for v in el_total],
         "heat": [round(float(v), 3) for v in heat_total],
         "temperature": [round(float(v), 2) for v in t],
+        "pv": pv,
         "monthly": {
             "electricity": [round(float(v), 0) for v in monthly_sum(el_total, year)],
             "heat": [round(float(v), 0) for v in monthly_sum(heat_total, year)],

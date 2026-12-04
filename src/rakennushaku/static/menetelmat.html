@@ -1,13 +1,13 @@
 <!doctype html><html lang="fi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rakennushaku – menetelmät ja lähteet</title><style>body{font:15px/1.55 'Public Sans',system-ui,sans-serif;max-width:860px;margin:2rem auto;padding:0 16px;color:#1d231f;background:#fff}h1,h2{color:#2e6b3f}table{border-collapse:collapse;font-size:13px;display:block;overflow-x:auto}th,td{border-bottom:1px solid #d9ded8;padding:4px 6px;text-align:left;vertical-align:top}pre{background:#eef1ec;padding:10px;overflow-x:auto}code{font-family:ui-monospace,Consolas,monospace}@media (prefers-color-scheme:dark){body{background:#141715;color:#e7ebe7}h1,h2{color:#6fb183}pre{background:#232824}th,td{border-color:#333a35}a{color:#9ccfab}}</style></head><body><h1 id="rakennushaku-menetelmät-ja-lähteet">Rakennushaku – menetelmät ja
 lähteet</h1>
-<p><strong>Versio:</strong> 0.7.2 · <strong>Päivitetty:</strong>
-26.11.2026<br />
+<p><strong>Versio:</strong> 0.8.0 · <strong>Päivitetty:</strong>
+4.12.2026<br />
 <strong>Tekijät:</strong> Miiro Jääskeläinen ja Suvi Karirinne,
 Seinäjoen ammattikorkeakoulu (SEAMK), Maatalous ja energia
 -tutkimusryhmä<br />
 <strong>Hanke:</strong> EIP CHP Energiaälykäs eteläpohjalainen maatila
 (EU:n osarahoittama)<br />
-<strong>Liittyy:</strong> Maatilan hybridienergialaskuri, versio 0.9.3
+<strong>Liittyy:</strong> Maatilan hybridienergialaskuri, versio 0.14.0
 [18]</p>
 <p>Tässä dokumentissa kuvataan, mistä Rakennushaun tiedot tulevat, miten
 niitä käsitellään ja mitkä mallin arvot perustuvat lähteeseen ja mitkä
@@ -89,7 +89,8 @@ tunnit.</p>
 </tr>
 <tr class="even">
 <td>Open-Meteo, historiallinen säädata</td>
-<td>Ulkolämpötila tilan kohdalla, FMI-sarjan aukkojen paikkaus</td>
+<td>Ulkolämpötila ja kallistetun pinnan säteily tilan kohdalla,
+FMI-sarjan aukkojen paikkaus</td>
 <td>REST/JSON</td>
 <td>CC BY 4.0; ilmainen API ei-kaupalliseen käyttöön</td>
 <td>[6], [7], [8]</td>
@@ -189,6 +190,27 @@ näytetään.</li>
 <li><strong>Tarkistus.</strong> Testissä 31.10.2026 Seinäjoki Pelmaan
 (101486) vuoden 2025 sarja oli täydellinen (8 760 h, keskiarvo 6,2 °C).
 Open-Meteo antoi samaan pisteeseen keskiarvon 6,1 °C.</li>
+<li><strong>Aurinkosähkön tuotto.</strong> Kun säätiedot on valittu,
+sovellus hakee samalta vuodelta tilan pisteelle Open-Meteon arkistosta
+ERA5-mallin kallistetun pinnan säteilyn
+(<code>global_tilted_irradiance</code>, kallistus 40°, suunta etelä) ja
+ilman lämpötilan [6], [7]. ERA5-malli pyydetään nimenomaisesti, jotta
+lähde pysyy samana vuodesta toiseen. Säteilyarvo hetkellä T on edeltävän
+tunnin keskiarvo, joten se kohdistetaan tuntiin T − 1 h. Tuotto 1 kWp:n
+järjestelmälle lasketaan PVWatts-tyyppisellä mallilla: E = G/1000 × (1 −
+0,004 × (T_kenno − 25)) × (1 − 0,14), T_kenno = T_ilma + 0,03125 × G
+(NOCT 45 °C), jossa G on säteily (W/m²) ja 0,14 järjestelmähäviöt.
+Kerroin −0,4 %/K, NOCT ja 14 %:n häviöt ovat yleisiä oletuksia (oma
+valinta); tulokulma-, lumi- ja varjostushäviöitä ei mallinneta erikseen.
+Tulos on kWh/kWp tunnissa, ja se viedään laskurin <em>Oma
+kulutusdata</em> -välilehden sarakkeeseen H [18].</li>
+<li><strong>Vertailu PVGIS:iin.</strong> Vertailussa 4.12.2026 ERA5:n
+vuotuinen vaakasäteily oli Seinäjoella 1–4 % ja Vaasassa 3–6 % suurempi
+kuin PVGIS-SARAH3:n vuosina 2020–2023. Päivätasolla korrelaatio oli 0,98
+ja keskimääräinen absoluuttinen ero 13 % (Seinäjoki 2023). PVGIS kattaa
+vain vuodet 2005–2023, joten tuoreille kulutusvuosille ERA5 on ainoa
+saman vuoden lähde. Rannikolla ERA5-ruutu voi osua osin merelle, mikä
+lisää säteilyä.</li>
 </ul>
 <h2 id="kulutustiedot-ja-muunnokset">6. Kulutustiedot ja muunnokset</h2>
 <p><strong>Tiedostot.</strong> Datahub- ja mittaritiedostot luetaan
@@ -597,8 +619,8 @@ uudelleenlaskentaa.</li>
 <tr class="odd">
 <td><code>oma_kulutusdata_&lt;vuosi&gt;.csv</code></td>
 <td>Tunti, Kk, Pv, Klo, Sähkö kWh/h, Lämpö kWh/h, Ulkolämpötila °C,
-(Pörssihinta €/MWh)</td>
-<td>E–F → <em>Oma kulutusdata</em> E2, D4 = Oma data; H →
+Aurinkosähkö kWh/kWp, (Pörssihinta €/MWh)</td>
+<td>A–H → <em>Oma kulutusdata</em> A1, D4 = Oma data; I →
 <em>Hintahistoria</em>, vuoden sarake</td>
 </tr>
 <tr class="even">
@@ -610,9 +632,13 @@ uudelleenlaskentaa.</li>
 </table>
 <p>Sähkösarake E on muu sähkö kuin lämmitys (luku 8). CSV-tiedostoissa
 on puolipiste-erotin, desimaalipilkku ja UTF-8 BOM suomenkielistä
-Exceliä varten. Laskurin oma aurinkosähkö- ja lämpöpumppulaskenta
-käyttää vielä laskurin esimerkkivuotta [18]. Ulkolämpötila viedään
-sarakkeeksi G myöhempää käyttöä varten.</p>
+Exceliä varten. Laskuri (versiosta 0.14.0) laskee lämpöpumpun COP:n
+sarakkeen G ulkolämpötilalla ja aurinkosähkön sarakkeen H tuotolla, kun
+tuotantosuunta on Oma data [18]. Näin kulutus, lämpöpumppu ja
+aurinkosähkö lasketaan samalla säävuodella. Jos aurinkosähkön tuottoa ei
+saatu haettua, sarake H jää tyhjäksi ja laskuri käyttää sen osalta
+esimerkkivuotta. Selainversion <em>Siirrä laskuriin</em> välittää samat
+sarjat.</p>
 <h2 id="toteutus-ja-testaus">11. Toteutus ja testaus</h2>
 <ul>
 <li><strong>Kaksi toteutusta.</strong> Sovellus on Python-palvelin
@@ -861,11 +887,12 @@ kriittinen)</td>
 oletuksia. Ilman kulutustietoa tulos on vain suuntaa antava. Suositus:
 kalibroi oletukset 2–3 pilottitilan mitatulla tuntilämmöllä ja
 -sähköllä, ja johda eläinten lämmöntuotto CIGR:n yhtälöistä [19].</li>
-<li><strong>Laskurin oma sää- ja PV-vuosi</strong> (suuri). Laskurin
-lämpöpumpun COP ja aurinkosähkö käyttävät laskurin esimerkkivuotta [18],
-vaikka kulutus mallinnetaan tarkasteluvuoden säällä. Suositus: lisää
-laskuriin ulkolämpötilan ja PV-tuoton sarakkeet <em>Oma kulutusdata</em>
--välilehdelle.</li>
+<li><strong>Laskurin sää- ja PV-vuosi</strong> (ratkaistu 4.12.2026).
+Laskuri 0.14.0 lukee ulkolämpötilan ja aurinkosähkön tuoton <em>Oma
+kulutusdata</em> -välilehden sarakkeista G ja H, ja Rakennushaku 0.8.0
+vie molemmat samalta vuodelta. Jäljelle jää ERA5:n säteilyn epävarmuus
+(luku 5): vuosisumma on muutaman prosentin PVGIS:iä suurempi, ja
+yksittäiset päivät poikkeavat enemmän.</li>
 <li><strong>Aitoa Datahub-tiedostoa ei ole testattu</strong>
 (keskisuuri). Jäsennin on testattu tuotetuilla tiedostoilla. Suositus:
 testaa yhdellä oikealla latauksella.</li>
@@ -1035,10 +1062,10 @@ class="uri">https://github.com/SeAMKedu/dkk-flightmanager</a><br />
 Käyttö: MML-rakennushaun rajapinta, kohdeluokkien ryhmittely ja
 kiinteistötunnuksen käsittely.</p>
 <p><strong>[18] Karirinne, S. &amp; Jääskeläinen, M. (2026). Maatilan
-hybridienergialaskuri, versio 0.9.3, ja Excel-mallin käyttöohje.
+hybridienergialaskuri, versio 0.14.0, ja Excel-mallin käyttöohje.
 Seinäjoen ammattikorkeakoulu, EIP CHP Energiaälykäs eteläpohjalainen
 maatila. CC BY 4.0.</strong><br />
-Käyttö: aikakanta, <em>Oma kulutusdata</em>- ja
+Käyttö: aikakanta, <em>Oma kulutusdata</em>- (sarakkeet A–H) ja
 <em>Hintahistoria</em>-välilehtien rakenne, hakkeen energiatiheys (K35),
 kattilan hyötysuhde (C26), pörssihintojen käsittely.</p>
 <p><strong>[19] CIGR (2002). Climatization of animal houses: Heat and

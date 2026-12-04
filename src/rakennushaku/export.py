@@ -35,20 +35,23 @@ def _fi(v: float, nd: int = 3) -> str:
 
 
 def oma_kulutusdata_csv(result: dict, prices: list | None = None) -> str:
-    """CSV with the same columns as the calculator's Oma kulutusdata sheet (A–F) plus T.
+    """CSV with the same columns as the calculator's Oma kulutusdata sheet (A–H) plus the spot price (I).
 
-    ; separated, decimal comma, UTF-8 BOM so Finnish Excel opens it directly.
+    A–D time, E electricity, F heat, G outdoor temperature, H PV yield kWh/kWp (blank when not fetched),
+    I spot price when fetched. ; separated, decimal comma, UTF-8 BOM so Finnish Excel opens it directly.
     """
     year = result["year"]
     cal = calendar_columns(year)
     p = prices if prices is not None and len(prices) == HOURS else None
-    head = "Tunti;Kk;Pv;Klo;Sähkö (kWh/h);Lämpö (kWh/h);Ulkolämpötila (°C)"
+    pv = result.get("pv") if result.get("pv") and len(result["pv"]) == HOURS else None
+    head = "Tunti;Kk;Pv;Klo;Sähkö (kWh/h);Lämpö (kWh/h);Ulkolämpötila (°C);Aurinkosähkö (kWh/kWp)"
     if p:
         head += f";Pörssihinta {year} (€/MWh, alv 0)"
     lines = [head]
     for i in range(HOURS):
         row = (f"{i + 1};{cal['month'][i]};{cal['day'][i]};{cal['hour'][i]};"
-               f"{_fi(result['electricity'][i])};{_fi(result['heat'][i])};{_fi(result['temperature'][i], 1)}")
+               f"{_fi(result['electricity'][i])};{_fi(result['heat'][i])};{_fi(result['temperature'][i], 1)};"
+               + ("" if pv is None or pv[i] is None else _fi(pv[i], 4)))
         if p:
             row += ";" + ("" if p[i] is None else _fi(p[i], 2))
         lines.append(row)

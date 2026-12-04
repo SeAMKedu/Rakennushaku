@@ -108,15 +108,28 @@ def fmi_simple(start: str, end: str, drop_every: int = 0) -> str:
             + "".join(els) + "</wfs:FeatureCollection>")
 
 
-def open_meteo(start_date: str, end_date: str) -> str:
+def synthetic_poa(t_utc: datetime) -> float:
+    """Plane-of-array irradiance W/m², hour mean ending at t: daylight bell, longer days in summer."""
+    doy = t_utc.timetuple().tm_yday
+    half = 3.0 + 7.0 * (1 - math.cos(2 * math.pi * (doy - 10) / 365)) / 2  # half day length h
+    x = (t_utc.hour - 0.5 - 10.5) / half  # solar noon ~10:30 UTC
+    peak = 150 + 650 * (1 - math.cos(2 * math.pi * (doy - 10) / 365)) / 2
+    return round(max(0.0, peak * math.cos(x * math.pi / 2)) if abs(x) < 1 else 0.0, 1)
+
+
+def open_meteo(start_date: str, end_date: str, hourly: str = "temperature_2m") -> str:
     t = datetime.fromisoformat(start_date).replace(tzinfo=timezone.utc)
     t1 = datetime.fromisoformat(end_date).replace(tzinfo=timezone.utc) + timedelta(hours=23)
-    times, temps = [], []
+    times, temps, poa = [], [], []
     while t <= t1:
         times.append(t.strftime("%Y-%m-%dT%H:%M"))
         temps.append(round(synthetic_temp(t), 1))
+        poa.append(synthetic_poa(t))
         t += timedelta(hours=1)
-    return json.dumps({"hourly": {"time": times, "temperature_2m": temps}})
+    out = {"time": times, "temperature_2m": temps}
+    if "global_tilted_irradiance" in hourly:
+        out["global_tilted_irradiance"] = poa
+    return json.dumps({"latitude": 62.75, "longitude": 22.75, "hourly": out})
 
 
 def synthetic_price(t_utc: datetime) -> float:
@@ -203,7 +216,7 @@ class FakeSession:
         if "sahkotin" in url:
             return FakeResponse(sahkotin_csv(params["start"], params["end"]), ctype="text/csv")
         if "archive" in url:
-            return FakeResponse(open_meteo(params["start_date"], params["end_date"]))
+            return FakeResponse(open_meteo(params["start_date"], params["end_date"], params.get("hourly", "temperature_2m")))
         return FakeResponse("not found", 404)
 
 

@@ -67,11 +67,19 @@ CASES = {
                                   d={"known_el_mwh": 15}),
 }
 
+# PV yield (kWh/kWp) passed through to the export: column H of the CSV must match byte for byte.
+PV = [None if i % 1999 == 0 else round(max(0.0, 0.7 * __import__("math").sin(__import__("math").pi * ((i % 24) - 4) / 16)), 4)
+      for i in range(HOURS)]
+CASES["pv_export"] = dict(base({"kind": "annual", "value": 520, "unit": "i-m3", "efficiency": 0.85}), pv=PV)
+PV_GRID = [[g, t] for g in (0, 50, 200, 450, 800, 1050) for t in (-20, 0, 15, 30)]
+
 JS = """
 globalThis.localStorage={getItem(){return null},setItem(){}};
 require(process.argv[2]);
 const cases=JSON.parse(require('fs').readFileSync(process.argv[3],'utf8')); const out={};
 for (const [k,p] of Object.entries(cases)) out[k]=RH.run(RH.prepare(p));
+out.__csv=RH.csv(out.pv_export, Array.from({length:8760},(_,i)=>40+(i%24)));
+out.__pv=JSON.parse(process.argv[4]).map(([g,t])=>RH.pvYield(g,t));
 process.stdout.write(JSON.stringify(out));
 """
 
@@ -82,9 +90,27 @@ def main() -> int:
         cj.write_text(json.dumps(CASES), encoding="utf-8")
         js = Path(td) / "run.js"
         js.write_text(JS, encoding="utf-8")
-        out = subprocess.run(["node", str(js), str(ROOT / "web" / "engine.js"), str(cj)], capture_output=True, text=True, check=True)
+        out = subprocess.run(["node", str(js), str(ROOT / "web" / "engine.js"), str(cj), json.dumps(PV_GRID)],
+                             capture_output=True, text=True, check=True)
     jsres = json.loads(out.stdout)
     bad = 0
+    from rakennushaku import export, weather  # noqa: PLC0415
+
+    pyres = model.run(appmod._prepare(json.loads(json.dumps(CASES["pv_export"]))))
+    pycsv = export.oma_kulutusdata_csv(pyres, [40.0 + (i % 24) for i in range(HOURS)])
+    # Column G (temperature, 1 decimal) may differ by 0,1 at exact .x5 values: Python and JavaScript round
+    # binary floats differently. That predates the PV column and is reported, not failed.
+    rows_py = [r.split(";") for r in pycsv.split("\r\n")]
+    rows_js = [r.split(";") for r in jsres["__csv"].split("\r\n")]
+    drop_g = lambda r: r[:6] + r[7:]  # noqa: E731
+    ok_csv = len(rows_py) == len(rows_js) and all(drop_g(a) == drop_g(b) for a, b in zip(rows_py, rows_js))
+    g_diff = sum(a[6:7] != b[6:7] for a, b in zip(rows_py, rows_js))
+    dpv = max(abs(weather.pv_yield_kwh_per_kwp(g, t) - j) for (g, t), j in zip(PV_GRID, jsres["__pv"]))
+    ok_pv = dpv < 1e-12
+    bad += (not ok_csv) + (not ok_pv)
+    print(f"{'OK  ' if ok_csv else 'DIFF'} CSV-vienti (sarakkeet A–F ja H–I, aurinkosähkö H) {'samat' if ok_csv else 'eroavat'}; "
+          f"sarakkeen G pyöristys eroaa {g_diff} rivillä (±0,1 °C)")
+    print(f"{'OK  ' if ok_pv else 'DIFF'} aurinkosähkön tuottomalli max|Δ| {dpv:.1e}")
     for name, proj in CASES.items():
         py = model.run(appmod._prepare(json.loads(json.dumps(proj))))
         j = jsres[name]

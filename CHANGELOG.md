@@ -1,5 +1,12 @@
 # Muutokset
 
+## 0.8.0 – 2026-12-04
+
+- **Aurinkosähkön tuotto samalta vuodelta.** Kun säätiedot on valittu, sovellus hakee tilan pisteelle Open-Meteon ERA5-mallin kallistetun pinnan säteilyn (40°, etelä) ja laskee 1 kWp:n järjestelmän tuntituoton (kWh/kWp; lämpötilakerroin −0,4 %/K, häviöt 14 %). Vuosituotto näkyy säätietojen yhteenvedossa. Menetelmä ja vertailu PVGIS:iin: menetelmäkuvauksen luku 5.
+- **Vienti laskurin sarakkeisiin A–H.** `oma_kulutusdata_<vuosi>.csv`:n sarake H on aurinkosähkön tuotto (tyhjä, jos sitä ei haettu) ja pörssihinta siirtyi sarakkeeseen I. Laskurin 0.14.0 *Oma kulutusdata* -välilehdelle liitetään sarakkeet A–H sellaisinaan; sarake I menee *Hintahistoria*-välilehdelle. Laskuriin siirrossa välitetään myös aurinkosähkön tuotto.
+- Rajapinta `/api/weather/pv` (Python-palvelin) ja `RH.openMeteoPv` (selain); testit tuottomallille, tuntikohdistukselle ja viennin sarakkeille. `check_equivalence.py` vertaa myös CSV-vientiä ja tuottomallia.
+- Repositorio siirretty SEAMKin organisaatioon: github.com/SeAMKedu/Rakennushaku, selainversio seamkedu.github.io/Rakennushaku.
+
 ## 0.7.2 – 2026-11-26
 
 - **Taustakartta on oletuksena OpenStreetMap.** MML:n ortokuvan tai taustakartan voi valita oikeasta yläkulmasta MML-avaimella; valinta muistetaan selaimessa, ja 3D-näkymä käyttää ortokuvaa, kun se on valittu.

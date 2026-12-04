@@ -2,7 +2,7 @@
 
 Rakennushaku muodostaa maatilan rakennuksille tunnittaisen sähkö- ja lämpöprofiilin **Maatilan hybridienergialaskuriin**. Profiili perustuu avoimeen paikkatietoon, tilan omaan kulutustietoon ja saman vuoden säähavaintoihin.
 
-**Versio 0.7.2 · prototyyppi** · EIP CHP Energiaälykäs eteläpohjalainen maatila · SEAMK, Maatalous ja energia -tutkimusryhmä
+**Versio 0.8.0 · prototyyppi** · EIP CHP Energiaälykäs eteläpohjalainen maatila · SEAMK, Maatalous ja energia -tutkimusryhmä
 
 - **Käytä selaimessa:** https://seamkedu.github.io/Rakennushaku/ (GitHub Pages; vaatii Pages-julkaisun, ks. *Kehitys*), tai avaa tiedosto [`web/rakennushaku.html`](web/rakennushaku.html) omalla koneella.
 - **Menetelmät, oletukset ja lähteet:** [docs/MENETELMAT_JA_LAHTEET.md](docs/MENETELMAT_JA_LAHTEET.md)
@@ -15,7 +15,7 @@ Rakennushaku muodostaa maatilan rakennuksille tunnittaisen sähkö- ja lämpöpr
 1. Hakee tilan rakennukset Maanmittauslaitoksen Maastotietokannasta kiinteistötunnuksella, osoitteella tai kartalta.
 2. Käyttäjä valitsee rakennukset, joiden lämpö ja sähkö lasketaan, ja tarkistaa niiden käyttötarkoituksen ja pinta-alan.
 3. Malli laskee rakennuksille tunnittaisen lämmön- ja sähkönkulutuksen ulkolämpötilan mukaan ja kalibroi tason tilan omaan vuosi-, kuukausi- tai tuntitietoon.
-4. Tulokset, ulkolämpötila ja halutessa pörssihinnat viedään CSV-tiedostona laskurin *Oma kulutusdata*- ja *Hintahistoria*-välilehdille.
+4. Tulokset, saman vuoden ulkolämpötila ja aurinkosähkön tuotto sekä halutessa pörssihinnat viedään CSV-tiedostona laskurin *Oma kulutusdata*- ja *Hintahistoria*-välilehdille.
 
 Kaikki laskenta tehdään käyttäjän selaimessa. Kulutustiedot eivät lähde koneelta.
 
@@ -27,7 +27,7 @@ Kaikki laskenta tehdään käyttäjän selaimessa. Kulutustiedot eivät lähde k
 - **Kulutustiedot samalta vuodelta.** Hyvä tarkasteluvuosi on viimeisin päättynyt vuosi. Tarvitset jonkin näistä:
   - sähkö: vuosikulutus laskulta tai Datahubin tuntidata (https://oma.datahub.fi/ → kulutustiedot → lataa CSV)
   - lämpö: vuoden hakkeen, pelletin tai öljyn käyttö, kuukausikulutukset tai lämpömittarin tuntidata
-- **Laskuri.** Maatilan hybridienergialaskuri (versio 0.9.3 tai uudempi).
+- **Laskuri.** Maatilan hybridienergialaskuri, versio 0.14.0 tai uudempi (aurinkosähkön sarake H). Vanhemmalle laskurille liitä vain sarakkeet E–F.
 
 ### Vaiheet
 
@@ -44,7 +44,7 @@ Kaikki laskenta tehdään käyttäjän selaimessa. Kulutustiedot eivät lähde k
    - *Kuukaudet*: vähintään kolme kuukautta.
    - *Tuntitiedosto*: Datahubin tai mittarin CSV. Vartit summataan tunneiksi ja kesäaika käsitellään.
    - *Kattilan teho* (valinnainen): sovellus varoittaa, jos mallin huipputeho ylittää sen.
-4. **Säätiedot.** Valitse lähin Ilmatieteen laitoksen asema, Open-Meteon arvio tilan kohdalla tai oma lämpötilatiedosto.
+4. **Säätiedot.** Valitse lähin Ilmatieteen laitoksen asema, Open-Meteon arvio tilan kohdalla tai oma lämpötilatiedosto. Sovellus hakee samalla saman vuoden aurinkosähkön tuoton tilan kohdalle (Open-Meteo, ERA5; 40° kallistus, etelä, häviöt 14 %), ja vuosituotto kWh/kWp näkyy yhteenvedossa.
 5. **Sähkön pörssihinta** (valinnainen). Hae tarkasteluvuoden hinnat tai kaikki laskurin vuodet 2023–2026.
 6. **Energiaprofiili.** Paina *Laske tuntiprofiili*. Tarkista:
    - **pysyvyyskäyrä**: kuinka monta tuntia vuodessa teho ylittää tietyn tason; annettu lämmitysteho näkyy viivana,
@@ -69,7 +69,7 @@ Asuin- ja toimistorakennuksille arvioidaan kerrosluku räystään korkeudesta, j
 
 | Tiedosto | Sarakkeet | Minne laskurissa |
 |---|---|---|
-| `oma_kulutusdata_<vuosi>.csv` | A Tunti, B Kk, C Pv, D Klo, E Sähkö kWh/h (ilman lämmityssähköä), F Lämpö kWh/h, G Ulkolämpötila °C, H Pörssihinta €/MWh (jos haettu) | E–F → *Oma kulutusdata* E2 ja Ohjauspaneelin D4 = *Oma data*; H → *Hintahistoria*-välilehden vuoden sarake, K22 = *Pörssihinta*, K49 = vuosi |
+| `oma_kulutusdata_<vuosi>.csv` | A Tunti, B Kk, C Pv, D Klo, E Sähkö kWh/h (ilman lämmityssähköä), F Lämpö kWh/h, G Ulkolämpötila °C, H Aurinkosähkö kWh/kWp (tyhjä, jos ei haettu), I Pörssihinta €/MWh (jos haettu) | A–H → *Oma kulutusdata* A1 ja Ohjauspaneelin D4 = *Oma data* (tarkistus K22: säävuosi yhtenäinen); I → *Hintahistoria*-välilehden vuoden sarake, K22 = *Pörssihinta*, K49 = vuosi |
 | `hintahistoria_2023-2026.csv` | A Tunti, B Aika (EET), C–F vuodet 2023–2026 | C–F → *Hintahistoria* C2 |
 
 Liitä aina valinnalla **Liitä määräten → Arvot**. Rivi 2 on 1.1. klo 00–01 ja rivi 8 761 on 31.12. klo 23–24 (kiinteä EET, ei kesäaikaa, karkauspäivä poistettu).
@@ -126,7 +126,7 @@ python docs/build_docs.py          # päivittää menetelmädokumentin (HTML vaa
 
 Viittaa ohjelmistoon tiedoston [CITATION.cff](CITATION.cff) tiedoilla. Zenodo-julkaisun jälkeen pysyvä DOI lisätään tähän.
 
-Jääskeläinen, M. & Karirinne, S. (2026). *Rakennushaku: tilan rakennukset ja tunnittainen energiaprofiili Maatilan hybridienergialaskuriin* (versio 0.7.2) [Tietokoneohjelma]. Seinäjoen ammattikorkeakoulu. https://github.com/SeAMKedu/Rakennushaku
+Jääskeläinen, M. & Karirinne, S. (2026). *Rakennushaku: tilan rakennukset ja tunnittainen energiaprofiili Maatilan hybridienergialaskuriin* (versio 0.8.0) [Tietokoneohjelma]. Seinäjoen ammattikorkeakoulu. https://github.com/SeAMKedu/Rakennushaku
 
 ## Tekijät ja tekijöiden panos
 

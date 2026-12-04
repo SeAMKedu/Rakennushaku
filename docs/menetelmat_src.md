@@ -9,7 +9,7 @@ lang: fi
 **Versio:** {{VERSION}} · **Päivitetty:** {{DATE}}  
 **Tekijät:** Miiro Jääskeläinen ja Suvi Karirinne, Seinäjoen ammattikorkeakoulu (SEAMK), Maatalous ja energia -tutkimusryhmä  
 **Hanke:** EIP CHP Energiaälykäs eteläpohjalainen maatila (EU:n osarahoittama)  
-**Liittyy:** Maatilan hybridienergialaskuri, versio 0.9.3 [18]
+**Liittyy:** Maatilan hybridienergialaskuri, versio 0.14.0 [18]
 
 Tässä dokumentissa kuvataan, mistä Rakennushaun tiedot tulevat, miten niitä käsitellään ja mitkä mallin arvot perustuvat lähteeseen ja mitkä ovat tekijöiden omia oletuksia. Hakasulkeissa olevat numerot viittaavat lähdeluetteloon (luku 13).
 
@@ -33,7 +33,7 @@ Malli on alustavaan vertailuun tarkoitettu tilastollis-fysikaalinen yksinkertais
 | MML osoitehaku | Osoite → koordinaatit | Geokoodauspalvelu, API-avain | Avoin data, CC BY 4.0 | [1] |
 | MML ortokuva ja taustakartta | Taustakartta | WMTS, API-avain | Avoin data, CC BY 4.0 | [1] |
 | Ilmatieteen laitos, havaintoasemat ja tuntilämpötila | Lähimmät asemat, ulkolämpötila (TA_PT1H_AVG) | WFS (avoin data) | CC BY 4.0 | [4], [5] |
-| Open-Meteo, historiallinen säädata | Ulkolämpötila tilan kohdalla, FMI-sarjan aukkojen paikkaus | REST/JSON | CC BY 4.0; ilmainen API ei-kaupalliseen käyttöön | [6], [7], [8] |
+| Open-Meteo, historiallinen säädata | Ulkolämpötila ja kallistetun pinnan säteily tilan kohdalla, FMI-sarjan aukkojen paikkaus | REST/JSON | CC BY 4.0; ilmainen API ei-kaupalliseen käyttöön | [6], [7], [8] |
 | Sähkötin (Pakastin Oy), Nord Poolin FI-alueen hinnat | Pörssihinnat €/MWh alv 0 | CSV | Ilmainen API ei-kaupalliseen käyttöön; Nord Pool omistaa datan | [9], [10] |
 | Fingrid Datahub | Käyttäjän oma sähkönkulutus (tiedosto) | Käyttäjä lataa itse | Käyttäjän oma tieto | [11] |
 | Käyttäjä | Lämmitetty ala, käyttötarkoitus, polttoaineen määrä, tunnetut kulutukset | – | – | – |
@@ -61,6 +61,8 @@ Kesäaikaa käyttävä paikallinen aika muunnetaan UTC:ksi EU:n kesäaikasäänn
 - **Open-Meteo.** Historiallinen säädata perustuu ECMWF:n ERA5-uudelleenanalyysiin [6], [7]. Hetkelliset tuntiarvot muutetaan tuntikeskiarvoiksi kahden peräkkäisen arvon keskiarvona (oma likiarvo).
 - **Aukot.** Enintään 6 tunnin aukot interpoloidaan lineaarisesti (oma oletus). FMI-sarjan pidemmät aukot paikataan Open-Meteon arvoilla tilan kohdalta. Paikattujen tuntien määrä näytetään.
 - **Tarkistus.** Testissä 31.10.2026 Seinäjoki Pelmaan (101486) vuoden 2025 sarja oli täydellinen (8 760 h, keskiarvo 6,2 °C). Open-Meteo antoi samaan pisteeseen keskiarvon 6,1 °C.
+- **Aurinkosähkön tuotto.** Kun säätiedot on valittu, sovellus hakee samalta vuodelta tilan pisteelle Open-Meteon arkistosta ERA5-mallin kallistetun pinnan säteilyn (`global_tilted_irradiance`, kallistus 40°, suunta etelä) ja ilman lämpötilan [6], [7]. ERA5-malli pyydetään nimenomaisesti, jotta lähde pysyy samana vuodesta toiseen. Säteilyarvo hetkellä T on edeltävän tunnin keskiarvo, joten se kohdistetaan tuntiin T − 1 h. Tuotto 1 kWp:n järjestelmälle lasketaan PVWatts-tyyppisellä mallilla: E = G/1000 × (1 − 0,004 × (T_kenno − 25)) × (1 − 0,14), T_kenno = T_ilma + 0,03125 × G (NOCT 45 °C), jossa G on säteily (W/m²) ja 0,14 järjestelmähäviöt. Kerroin −0,4 %/K, NOCT ja 14 %:n häviöt ovat yleisiä oletuksia (oma valinta); tulokulma-, lumi- ja varjostushäviöitä ei mallinneta erikseen. Tulos on kWh/kWp tunnissa, ja se viedään laskurin *Oma kulutusdata* -välilehden sarakkeeseen H [18].
+- **Vertailu PVGIS:iin.** Vertailussa 4.12.2026 ERA5:n vuotuinen vaakasäteily oli Seinäjoella 1–4 % ja Vaasassa 3–6 % suurempi kuin PVGIS-SARAH3:n vuosina 2020–2023. Päivätasolla korrelaatio oli 0,98 ja keskimääräinen absoluuttinen ero 13 % (Seinäjoki 2023). PVGIS kattaa vain vuodet 2005–2023, joten tuoreille kulutusvuosille ERA5 on ainoa saman vuoden lähde. Rannikolla ERA5-ruutu voi osua osin merelle, mikä lisää säteilyä.
 
 ## 6. Kulutustiedot ja muunnokset
 
@@ -152,10 +154,10 @@ Kalibrointi tehdään lämmitysjärjestelmittäin (lämmityspiireittäin) ja sä
 
 | Tiedosto | Sarakkeet | Laskurissa |
 |---|---|---|
-| `oma_kulutusdata_<vuosi>.csv` | Tunti, Kk, Pv, Klo, Sähkö kWh/h, Lämpö kWh/h, Ulkolämpötila °C, (Pörssihinta €/MWh) | E–F → *Oma kulutusdata* E2, D4 = Oma data; H → *Hintahistoria*, vuoden sarake |
+| `oma_kulutusdata_<vuosi>.csv` | Tunti, Kk, Pv, Klo, Sähkö kWh/h, Lämpö kWh/h, Ulkolämpötila °C, Aurinkosähkö kWh/kWp, (Pörssihinta €/MWh) | A–H → *Oma kulutusdata* A1, D4 = Oma data; I → *Hintahistoria*, vuoden sarake |
 | `hintahistoria_2023-2026.csv` | Tunti, Aika (EET), 2023, 2024, 2025, 2026 | C–F → *Hintahistoria* C2 |
 
-Sähkösarake E on muu sähkö kuin lämmitys (luku 8). CSV-tiedostoissa on puolipiste-erotin, desimaalipilkku ja UTF-8 BOM suomenkielistä Exceliä varten. Laskurin oma aurinkosähkö- ja lämpöpumppulaskenta käyttää vielä laskurin esimerkkivuotta [18]. Ulkolämpötila viedään sarakkeeksi G myöhempää käyttöä varten.
+Sähkösarake E on muu sähkö kuin lämmitys (luku 8). CSV-tiedostoissa on puolipiste-erotin, desimaalipilkku ja UTF-8 BOM suomenkielistä Exceliä varten. Laskuri (versiosta 0.14.0) laskee lämpöpumpun COP:n sarakkeen G ulkolämpötilalla ja aurinkosähkön sarakkeen H tuotolla, kun tuotantosuunta on Oma data [18]. Näin kulutus, lämpöpumppu ja aurinkosähkö lasketaan samalla säävuodella. Jos aurinkosähkön tuottoa ei saatu haettua, sarake H jää tyhjäksi ja laskuri käyttää sen osalta esimerkkivuotta. Selainversion *Siirrä laskuriin* välittää samat sarjat.
 
 ## 11. Toteutus ja testaus
 
@@ -221,7 +223,7 @@ Valituille rakennuksille voi hakea korkeuden ja kattomuodon MML:n avoimesta **La
 **Avoimet, vakavuusjärjestyksessä**
 
 1. **Oletusparametreja ei ole validoitu** (suuri). H, ΔT_sis, q_perus, sähkön ominaiskulutukset ja profiilit ovat omia oletuksia. Ilman kulutustietoa tulos on vain suuntaa antava. Suositus: kalibroi oletukset 2–3 pilottitilan mitatulla tuntilämmöllä ja -sähköllä, ja johda eläinten lämmöntuotto CIGR:n yhtälöistä [19].
-2. **Laskurin oma sää- ja PV-vuosi** (suuri). Laskurin lämpöpumpun COP ja aurinkosähkö käyttävät laskurin esimerkkivuotta [18], vaikka kulutus mallinnetaan tarkasteluvuoden säällä. Suositus: lisää laskuriin ulkolämpötilan ja PV-tuoton sarakkeet *Oma kulutusdata* -välilehdelle.
+2. **Laskurin sää- ja PV-vuosi** (ratkaistu 4.12.2026). Laskuri 0.14.0 lukee ulkolämpötilan ja aurinkosähkön tuoton *Oma kulutusdata* -välilehden sarakkeista G ja H, ja Rakennushaku 0.8.0 vie molemmat samalta vuodelta. Jäljelle jää ERA5:n säteilyn epävarmuus (luku 5): vuosisumma on muutaman prosentin PVGIS:iä suurempi, ja yksittäiset päivät poikkeavat enemmän.
 3. **Aitoa Datahub-tiedostoa ei ole testattu** (keskisuuri). Jäsennin on testattu tuotetuilla tiedostoilla. Suositus: testaa yhdellä oikealla latauksella.
 4. **Polttoaineen määrän epävarmuus** (keskisuuri). Ostot eivät ole sama kuin poltto (varasto), ja hakkeen energiasisältö vaihtelee kosteuden mukaan. Pelletin ja öljyn energiasisällöt ovat tarkistamattomia likiarvoja.
 5. **FMI:n tuntiarvon aikaleiman tulkinta** (pieni). Tunnin loppuun kohdistus on oletus. Väärä tulkinta siirtää lämpötilaa tunnilla.
@@ -305,8 +307,8 @@ Käyttö: isoympyräetäisyys säähavaintoasemille.
 https://github.com/SeAMKedu/dkk-flightmanager  
 Käyttö: MML-rakennushaun rajapinta, kohdeluokkien ryhmittely ja kiinteistötunnuksen käsittely.
 
-**[18] Karirinne, S. & Jääskeläinen, M. (2026). Maatilan hybridienergialaskuri, versio 0.9.3, ja Excel-mallin käyttöohje. Seinäjoen ammattikorkeakoulu, EIP CHP Energiaälykäs eteläpohjalainen maatila. CC BY 4.0.**  
-Käyttö: aikakanta, *Oma kulutusdata*- ja *Hintahistoria*-välilehtien rakenne, hakkeen energiatiheys (K35), kattilan hyötysuhde (C26), pörssihintojen käsittely.
+**[18] Karirinne, S. & Jääskeläinen, M. (2026). Maatilan hybridienergialaskuri, versio 0.14.0, ja Excel-mallin käyttöohje. Seinäjoen ammattikorkeakoulu, EIP CHP Energiaälykäs eteläpohjalainen maatila. CC BY 4.0.**  
+Käyttö: aikakanta, *Oma kulutusdata*- (sarakkeet A–H) ja *Hintahistoria*-välilehtien rakenne, hakkeen energiatiheys (K35), kattilan hyötysuhde (C26), pörssihintojen käsittely.
 
 **[19] CIGR (2002). Climatization of animal houses: Heat and moisture production at animal and house levels. Pedersen, S. & Sällvik, K. (toim.). CIGR Section II, 4th Report of Working Group. Research Centre Bygholm, Danish Institute of Agricultural Sciences, Horsens.**  
 Raportin olemassaolo ja aihe vahvistettu lähteestä: Aarnink, A. (2018). Heat and moisture production in growing-finishing pigs and broilers. *Agricultural Engineering International: CIGR Journal*, Special Issue, Article 4781, https://cigrjournal.org/index.php/Ejounral/article/view/4781  

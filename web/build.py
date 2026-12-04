@@ -16,7 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 STATIC = ROOT / "src" / "rakennushaku" / "static"
 WEB = ROOT / "web"
-VERSION = "0.7.2"
+VERSION = "0.8.0"
 
 
 def sub(text: str, old: str, new: str) -> str:
@@ -63,6 +63,7 @@ def ui_js() -> str:
         return r;
       }
       case "/api/weather/open-meteo": return RH.openMeteoTemperature(+q.lat, +q.lon, +q.year);
+      case "/api/weather/pv": return RH.openMeteoPv(+q.lat, +q.lon, +q.year, q.tilt == null ? undefined : +q.tilt, q.azimuth == null ? undefined : +q.azimuth);
       case "/api/parse-series": return RH.parseSeries(b.text, { kind: b.kind, year: b.year });
       case "/api/model": return RH.run(RH.prepare(b.project));
       case "/api/export/csv": return RH.csv(RH.run(RH.prepare(b.project)), b.prices);
