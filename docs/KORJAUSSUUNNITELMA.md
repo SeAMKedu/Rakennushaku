@@ -52,7 +52,7 @@ Ehdotettu järjestys: ensin kohdat, jotka eivät tarvitse ulkoista dataa (5, 8, 
 2. **Tarkistus.** Vuosisummaa verrataan PVGIS:n arvoon samalle pisteelle (Etelä-Pohjanmaalla noin 850–950 kWh/kWp; luku tarkistetaan PVGIS:stä, ei tästä). Ero yli 10 % näkyy varoituksena.
 3. **Vienti.** `oma_kulutusdata`-CSV:hen lisätään sarake "PV-tuotto (kWh/kWp)". Nykyinen hintasarake siirtyy sarakkeeseen I, tai sarakejärjestys sovitaan laskurin kanssa (päätös alla).
 
-**Korjaus laskurissa** (repo joriim/EIP-CHP-Maatilan-hybridienergialaskuri, sekä Excel- että selainversio):
+**Korjaus laskurissa** (repo SeAMKedu/maatilan-hybridienergialaskuri, sekä Excel- että selainversio):
 
 1. *Oma kulutusdata* -välilehdelle sarakkeet G = ulkolämpötila ja H = PV kWh/kWp.
 2. Kun D4 = Oma data, lämpöpumpun COP-kaava lukee lämpötilan sarakkeesta G ja aurinkosähkö sarakkeesta H × asennettu kWp. Muuten käytetään esimerkkivuotta kuten nyt.

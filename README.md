@@ -4,7 +4,7 @@ Rakennushaku muodostaa maatilan rakennuksille tunnittaisen sähkö- ja lämpöpr
 
 **Versio 0.7.2 · prototyyppi** · EIP CHP Energiaälykäs eteläpohjalainen maatila · SEAMK, Maatalous ja energia -tutkimusryhmä
 
-- **Käytä selaimessa:** https://joriim.github.io/eip-chp-rakennushaku/ (GitHub Pages; vaatii Pages-julkaisun, ks. *Kehitys*), tai avaa tiedosto [`web/rakennushaku.html`](web/rakennushaku.html) omalla koneella.
+- **Käytä selaimessa:** https://seamkedu.github.io/Rakennushaku/ (GitHub Pages; vaatii Pages-julkaisun, ks. *Kehitys*), tai avaa tiedosto [`web/rakennushaku.html`](web/rakennushaku.html) omalla koneella.
 - **Menetelmät, oletukset ja lähteet:** [docs/MENETELMAT_JA_LAHTEET.md](docs/MENETELMAT_JA_LAHTEET.md)
 - **Muutokset:** [CHANGELOG.md](CHANGELOG.md)
 
@@ -120,13 +120,13 @@ python docs/build_docs.py          # päivittää menetelmädokumentin (HTML vaa
 - **Automaatio:** GitHub Actions ajaa testit jokaisesta muutoksesta ja julkaisee selainversion GitHub Pagesiin. Pages otetaan käyttöön kerran: *Settings → Pages → Source: GitHub Actions*.
 - **Ilme:** SEAMKin brändikäsikirja 2025/03: vain viralliset värit (lila, keltainen ja niiden vaalennukset; lisävärit kaavioissa ja tiloissa), otsikot Alte DIN 1451 Mittelschrift ja leipäteksti Acumin Pro / Arial. Otsikkofontin korvikkeena on mukana Barlow Condensed, koska DIN-fonttia ei yleensä ole asennettu eikä fontteja ladata verkosta.
 - **SEAMK-tunnus:** sovellus näyttää tunnuksen vain virallisena tiedostona. Hae se SEAMKin Kuvapankista (SharePoint: SeAMK-Staff → Kuvapankki) ja tallenna nimellä `src/rakennushaku/static/brand/seamk-tunnus.svg` (tai `.png`). Selainversio upottaa sen seuraavassa koonnissa; ilman tiedostoa tunnuksen paikka jää tyhjäksi.
-- **Repositorio:** kehitysversio on toistaiseksi osoitteessa https://github.com/joriim/eip-chp-rakennushaku. Sovellus on tarkoitus siirtää myöhemmin SEAMKin GitHub-organisaatioon (SeAMKedu); osoitteet päivitetään siirron yhteydessä (`README.md`, `CITATION.cff`, `pyproject.toml`).
+- **Repositorio:** kehitysversio on toistaiseksi osoitteessa https://github.com/SeAMKedu/Rakennushaku. Sovellus on tarkoitus siirtää myöhemmin SEAMKin GitHub-organisaatioon (SeAMKedu); osoitteet päivitetään siirron yhteydessä (`README.md`, `CITATION.cff`, `pyproject.toml`).
 
 ## Viittaaminen
 
 Viittaa ohjelmistoon tiedoston [CITATION.cff](CITATION.cff) tiedoilla. Zenodo-julkaisun jälkeen pysyvä DOI lisätään tähän.
 
-Jääskeläinen, M. & Karirinne, S. (2026). *Rakennushaku: tilan rakennukset ja tunnittainen energiaprofiili Maatilan hybridienergialaskuriin* (versio 0.7.2) [Tietokoneohjelma]. Seinäjoen ammattikorkeakoulu. https://github.com/joriim/eip-chp-rakennushaku
+Jääskeläinen, M. & Karirinne, S. (2026). *Rakennushaku: tilan rakennukset ja tunnittainen energiaprofiili Maatilan hybridienergialaskuriin* (versio 0.7.2) [Tietokoneohjelma]. Seinäjoen ammattikorkeakoulu. https://github.com/SeAMKedu/Rakennushaku
 
 ## Tekijät ja tekijöiden panos
 

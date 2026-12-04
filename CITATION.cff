@@ -19,8 +19,8 @@ authors:
 version: "0.7.2"
 date-released: "2026-11-26"
 license: MIT
-repository-code: "https://github.com/joriim/eip-chp-rakennushaku"
-url: "https://joriim.github.io/eip-chp-rakennushaku/"
+repository-code: "https://github.com/SeAMKedu/Rakennushaku"
+url: "https://seamkedu.github.io/Rakennushaku/"
 keywords:
   - maatila
   - energia
